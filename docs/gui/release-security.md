@@ -111,8 +111,16 @@ while packaging:
 - NSIS for the Windows installer, from fixed release URLs; cargo-packager
   checks the NSIS archive and its utility plugin against SHA-1 hashes built
   into it.
-- linuxdeploy and its AppImage plugin for the AppImage, from `continuous`
-  release tags, without a hash check.
+- linuxdeploy for the AppImage, from a fixed release URL, and its AppImage
+  plugin (which bundles appimagetool), from the `continuous` release tag, both
+  without a hash check.
+
+The AppImage's `AppRun` is not left to cargo-packager: the workflow downloads
+it from cargo-packager's fixed release URL, checks it against a SHA-256 in the
+workflow, and places it in cargo-packager's tool cache, which cargo-packager
+then uses as is. cargo-packager would give its own download mode 0764, and
+appimagetool rejects an `AppRun` that group and others cannot execute; the
+workflow's copy is 0755.
 
 They run only in the packaging jobs, and the build provenance records the
 workflow run that used them, but a replaced linuxdeploy download would end up
