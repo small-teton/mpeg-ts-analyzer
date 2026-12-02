@@ -343,6 +343,23 @@ jobs:
         name: notices
         path: gui/target/notices
 
+    # cargo-packager downloads AppRun with mode 0764 and copies it into the
+    # AppDir, but appimagetool, which the continuous linuxdeploy AppImage plugin
+    # bundles, rejects an AppRun that group and others cannot execute.
+    # cargo-packager keeps a tool that already exists in its cache directory, so
+    # provide the same AppRun first, executable by everyone.
+    - name: Provide AppRun for the AppImage
+      if: runner.os == 'Linux'
+      env:
+        APPRUN_URL: https://github.com/tauri-apps/binary-releases/releases/download/apprun-old/AppRun-x86_64
+        APPRUN_SHA256: f30140a43a0a59e46db21bdefdf749b9e9f2c6946e92afabbacf98b8ae73fb4f
+      run: |
+        tools="${XDG_CACHE_HOME:-$HOME/.cache}/.cargo-packager/AppImage"
+        mkdir -p "$tools"
+        curl -fsSL --retry 3 -o "$tools/AppRun-x86_64" "$APPRUN_URL"
+        echo "$APPRUN_SHA256  $tools/AppRun-x86_64" | sha256sum --check --strict
+        chmod 0755 "$tools/AppRun-x86_64"
+
     - name: Package
       working-directory: gui
       env:
