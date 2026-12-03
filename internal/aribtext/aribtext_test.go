@@ -60,10 +60,10 @@ func TestDecode(t *testing.T) {
 		{"COL and CDC", []byte{0x90, 0x48, 0x90, 0x7F, 0x90, 0x20, 0x4F, 0x92, 0x40, 0x92, 0x4F, 0x92, 0x20, 0x4A, 0xA2}, "あ"},
 		{"SPL, STL", []byte{0x99, 0x9A, 0xA2}, "あ"},
 		{"CSI", []byte(
-			"\x9B7 S" + "\x9B8;3;15 S" + "\x9B8;0;20;3 S" + "\x9B8;1;9; S" + // SWF
-				"\x9B2 T" + "\x9B12 n" + "\x9B170;30 a" + "\x9B960;540 V" + "\x9B0;0 _" + "\x9B36;36 W" + // CCC, RCS, ACPS, SDF, SDP, SSM
+			"\x9B12 S" + "\x9B8;3;15 S" + "\x9B8;0;20;3 S" + "\x9B8;1;9; S" + // SWF
+				"\x9B2 T" + "\x9B15 n" + "\x9B170;30 a" + "\x9B960;540 V" + "\x9B0;0 _" + "\x9B36;36 W" + // CCC, RCS, ACPS, SDF, SDP, SSM
 				"\x9B[" + "\x9B\\" + "\x9B4 X" + "\x9B24 Y" + "\x9B10;20 B" + "\x9B1 ]" + "\x9B3;0715 ^" + // PLD, PLU, SHS, SVS, GSM, GAA, SRC
-				"\x9B9;3;15 b" + "\x9B0 e" + "\x9B1;0000 c" + "\x9B3 c" + "\x9B3 d" + "\x9B1 f" + "\x9B0 h" + "\x9B5 i" + "\x9Bo" + // TCC, CFS, ORN, MDF, XCS, PRA, ACS, SCS
+				"\x9B9;3;15 b" + "\x9B0 e" + "\x9B1;0000 c" + "\x9B2;0715 c" + "\x9B0 c" + "\x9B3 c" + "\x9B3 d" + "\x9B1 f" + "\x9B0 h" + "\x9B5 i" + "\x9Bo" + // TCC, CFS, ORN, MDF, XCS, PRA, ACS, SCS
 				"\xA2"), "あ"},
 		{"TIME", []byte{0x9D, 0x20, 0x7F, 0x9D, 0x28, 0x43, 0xA2}, "あ"},
 	} {
@@ -128,6 +128,10 @@ func TestDecodeRejects(t *testing.T) {
 		{"SRC with a short color", []byte("\x9B3;071 ^\xA2")},
 		{"TCC with an undefined direction", []byte("\x9B9;4;15 b\xA2")},
 		{"ACS with an undefined value", []byte("\x9B6 i\xA2")},
+		{"SWF with an undefined format", []byte("\x9B13 S\xA2")},
+		{"RCS with an undefined color", []byte("\x9B16 n\xA2")},
+		{"ORN hemming without a color", []byte("\x9B1 c\xA2")},
+		{"ORN shade without a color", []byte("\x9B2 c\xA2")},
 		{"CSI with a colon", []byte("\x9B1: d\xA2")},
 		{"TIME without parameter", []byte{0x9D}},
 		{"TIME with an unsupported mode", []byte{0x9D, 0x29, 0x41}},

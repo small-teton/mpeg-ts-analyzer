@@ -314,28 +314,28 @@ func (d *decoder) control1(c byte) bool {
 // csiForms are the extension controls of Table 7-17, by final byte: the
 // parameters and intermediate characters between CSI and the final byte.
 var csiForms = map[byte]*regexp.Regexp{
-	0x53: regexp.MustCompile(`^(\d+ |8;[013];\d+(;\d*)? )$`), // SWF
-	0x54: regexp.MustCompile(`^[0234] $`),                    // CCC
-	0x6E: regexp.MustCompile(`^\d+ $`),                       // RCS
-	0x61: regexp.MustCompile(`^\d+;\d+ $`),                   // ACPS
-	0x56: regexp.MustCompile(`^\d+;\d+ $`),                   // SDF
-	0x5F: regexp.MustCompile(`^\d+;\d+ $`),                   // SDP
-	0x57: regexp.MustCompile(`^\d+;\d+ $`),                   // SSM
-	0x5B: regexp.MustCompile(`^$`),                           // PLD
-	0x5C: regexp.MustCompile(`^$`),                           // PLU
-	0x58: regexp.MustCompile(`^\d+ $`),                       // SHS
-	0x59: regexp.MustCompile(`^\d+ $`),                       // SVS
-	0x42: regexp.MustCompile(`^\d+;\d+ $`),                   // GSM
-	0x5D: regexp.MustCompile(`^[01] $`),                      // GAA
-	0x5E: regexp.MustCompile(`^[0-3];\d{4} $`),               // SRC
-	0x62: regexp.MustCompile(`^\d;[0-3];\d+ $`),              // TCC
-	0x65: regexp.MustCompile(`^\d+ $`),                       // CFS
-	0x63: regexp.MustCompile(`^[0-3](;\d{4})? $`),            // ORN
-	0x64: regexp.MustCompile(`^[0-3] $`),                     // MDF
-	0x66: regexp.MustCompile(`^[01] $`),                      // XCS
-	0x68: regexp.MustCompile(`^\d+ $`),                       // PRA
-	0x69: regexp.MustCompile(`^[0-5] $`),                     // ACS
-	0x6F: regexp.MustCompile(`^$`),                           // SCS
+	0x53: regexp.MustCompile(`^(([0-9]|1[0-2]) |8;[013];\d+(;\d*)? )$`), // SWF
+	0x54: regexp.MustCompile(`^[0234] $`),                               // CCC
+	0x6E: regexp.MustCompile(`^([0-9]|1[0-5]) $`),                       // RCS
+	0x61: regexp.MustCompile(`^\d+;\d+ $`),                              // ACPS
+	0x56: regexp.MustCompile(`^\d+;\d+ $`),                              // SDF
+	0x5F: regexp.MustCompile(`^\d+;\d+ $`),                              // SDP
+	0x57: regexp.MustCompile(`^\d+;\d+ $`),                              // SSM
+	0x5B: regexp.MustCompile(`^$`),                                      // PLD
+	0x5C: regexp.MustCompile(`^$`),                                      // PLU
+	0x58: regexp.MustCompile(`^\d+ $`),                                  // SHS
+	0x59: regexp.MustCompile(`^\d+ $`),                                  // SVS
+	0x42: regexp.MustCompile(`^\d+;\d+ $`),                              // GSM
+	0x5D: regexp.MustCompile(`^[01] $`),                                 // GAA
+	0x5E: regexp.MustCompile(`^[0-3];\d{4} $`),                          // SRC
+	0x62: regexp.MustCompile(`^\d;[0-3];\d+ $`),                         // TCC
+	0x65: regexp.MustCompile(`^\d+ $`),                                  // CFS
+	0x63: regexp.MustCompile(`^([03](;\d{4})?|[12];\d{4}) $`),           // ORN
+	0x64: regexp.MustCompile(`^[0-3] $`),                                // MDF
+	0x66: regexp.MustCompile(`^[01] $`),                                 // XCS
+	0x68: regexp.MustCompile(`^\d+ $`),                                  // PRA
+	0x69: regexp.MustCompile(`^[0-5] $`),                                // ACS
+	0x6F: regexp.MustCompile(`^$`),                                      // SCS
 }
 
 // csi skips a control sequence of Table 7-17: parameters and intermediate
