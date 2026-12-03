@@ -10,8 +10,8 @@ fixtures: fault-injected and edge-case streams, mostly built from scratch and
 two rewritten from the healthy FFmpeg samples. They cover TS synchronization
 loss, transport errors and scrambling, PCR discontinuities, PAT/PMT health,
 PID references, PES header health, packet gaps, mux lead, PTS/DTS wraparound,
-multi-section PSI, PSI version changes, continuity counters, and one stream
-with every Overview finding.
+multi-section PSI, PSI version changes, continuity counters, SDT names in
+ARIB STD-B24 text, and one stream with every Overview finding.
 
 - Except for the uncommitted `generate_continuity` reference stream, their
   output is committed under `sample_data/diagnostics/` (or `sample_data/` for
@@ -45,6 +45,7 @@ comment describes how it builds the stream.
 | `generate_mux_lead` | `sample_data/diagnostics/sample_<size>byte_mux_lead.ts` (188, 192, 204) | `go run ./tools/generate_mux_lead [-m2ts\|-trailer] -output …` | [Mux lead](../docs/development/sample-data.md#mux-lead-sample) |
 | `generate_pts_gap_wraparound` | `sample_data/diagnostics/sample_<size>byte_pts_gap_wraparound.ts` (188, 192, 204) | `go run ./tools/generate_pts_gap_wraparound [-m2ts\|-trailer] -output …` | [PTS/DTS wraparound](../docs/development/sample-data.md#pcr-to-ptsdts-gap-wraparound-sample) |
 | `generate_multi_section_psi` | `sample_data/sample_<size>byte_two_programs_multi_section_psi_mpeg2_160x120_25fps_mp2.ts` (188, 192) | `go run ./tools/generate_multi_section_psi -input sample_data/sample_<size>byte_two_programs_….ts -output …` | [Multi-section PSI](../docs/development/sample-data.md#multi-section-psi-sample) |
+| `generate_arib_sdt` | `sample_data/diagnostics/sample_<size>byte_arib_sdt.ts` (188, 192, 204) | `go run ./tools/generate_arib_sdt [-m2ts\|-trailer] -output …` | [ARIB SDT](../docs/development/sample-data.md#arib-sdt-sample) |
 | `generate_continuity` | none committed; the test writes it to a temporary directory | `go run ./tools/generate_continuity -output /tmp/continuity.ts` | [Continuity](../docs/development/sample-data.md#continuity-reference-stream) |
 
 The exact command for every committed file is in its section of

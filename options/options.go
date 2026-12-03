@@ -24,4 +24,5 @@ type Options struct {
 	RangeLimit          int64
 	Progress            string
 	Capabilities        bool
+	TextEncoding        string
 }

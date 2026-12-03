@@ -84,11 +84,12 @@ single-section samples.
 
 ## 204-byte packets
 
-Five samples have a 204-byte twin, `sample_data/diagnostics/sample_204byte_*.ts`: the
+Six samples have a 204-byte twin, `sample_data/diagnostics/sample_204byte_*.ts`: the
 [all-findings sample](#diagnostic-sample-with-every-overview-finding), the
 [sync-loss sample](#diagnostic-sample-with-ts-synchronization-loss), the
-[packet-gap sample](#packet-gap-sample), the [mux lead sample](#mux-lead-sample)
-and the [PCR-to-PTS/DTS gap wraparound sample](#pcr-to-ptsdts-gap-wraparound-sample). Their generators' `-trailer` flag
+[packet-gap sample](#packet-gap-sample), the [mux lead sample](#mux-lead-sample),
+the [PCR-to-PTS/DTS gap wraparound sample](#pcr-to-ptsdts-gap-wraparound-sample)
+and the [ARIB SDT sample](#arib-sdt-sample). Their generators' `-trailer` flag
 follows every 188-byte TS packet with a 16-byte trailer, the layout of 204-byte
 broadcast streams whose trailer is commonly `RS(204,188)` parity. The trailer
 is deterministic filler (bytes 0x80–0xBF, never a sync byte), not real parity;
@@ -1105,6 +1106,80 @@ which it fills for the PES packets that carry a PCR (the video PID), is 63000
 plain difference, 63000 − 2^33 and 66600 − 2^33, which is the same 700 ms and
 740 ms modulo 2^33. For the 204-byte file `pcrextract` writes exactly the same
 CSV as for the 188-byte file.
+
+## ARIB SDT sample
+
+`sample_data/diagnostics/sample_<size>byte_arib_sdt.ts` (188, 192 and 204-byte
+packets; 46 to 50 KiB) name two services in ARIB STD-B24 8-unit-code text, the
+coding of Japanese ISDB broadcasts, to test the
+[ARIB text decoding](../cli/psi.md#arib-std-b24-text) of SDT names. They are
+built from scratch by `tools/generate_arib_sdt`, with names encoded by hand
+from the code tables; no broadcast content is used and the video is filler.
+
+```bash
+go run ./tools/generate_arib_sdt -output sample_data/diagnostics/sample_188byte_arib_sdt.ts
+go run ./tools/generate_arib_sdt -m2ts -output sample_data/diagnostics/sample_192byte_arib_sdt.ts
+go run ./tools/generate_arib_sdt -trailer -output sample_data/diagnostics/sample_204byte_arib_sdt.ts
+./mpeg-ts-analyzer sample_data/diagnostics/sample_188byte_arib_sdt.ts
+```
+
+### ARIB SDT layout and expected results
+
+250 packets of one 20 ms slot each (5 s): program 1 (PMT PID 0x1001, MPEG-2
+video on 0x0101) and program 2 (PMT PID 0x1002, MPEG-2 video on 0x0102), each
+video PID carrying its program's PCR. In every run of ten packets, packet 0 is
+the PAT, 1 and 2 the PMTs, 3 the SDT actual (`transport_stream_id` 0x7FE8,
+`original_network_id` 0x7880, the first ISDB-T value) and the others video PES
+packets of the two programs in turn. The names cover the code sets and
+invocations used in names:
+
+| Service | Name | Provider | What it exercises |
+| --- | --- | --- | --- |
+| 1 | `試験ほうそうテレビ１` | `ARIB Test` | Kanji in GL, Hiragana in GR, Katakana locked into GR (LS3R), alphanumeric in normal size (full width, LS1); the provider in middle size (MSZ, half width) |
+| 2 | `ﾗｼﾞｵ🈑🅊𠮷い` | `放送` | JIS X 0201 Katakana designated to G1, the additional symbols 90-54 [字] and 90-48 [HV], the additional Kanji 85-15 and a single shift (SS2) |
+
+Expected results: with the default `--text-encoding auto`, the listing (text
+and JSON), the summary of `--program 1` or `2` and `--output analysis` report
+these names with `text_encoding` `arib`. `--text-encoding dvb` reads the same
+bytes as DVB text, which contains an escape sequence and is reported as
+`name_hex`.
+
+### ARIB SDT cross-check
+
+TSDuck 3.45 `tstables --japan --pid 0x11` decodes the same names, except that
+it writes the alphanumeric set in normal size as ASCII (`…テレビ1`), where the
+analyzer follows the character size (`…テレビ１`, as libaribcaption and Japanese
+EPG software do). Without `--japan`, TSDuck reads the names as DVB text
+(`;n83½|Þ̆©1`), which is why the analyzer needs `--text-encoding` and a
+network-based `auto`.
+
+The whole character repertoire was compared with a local, uncommitted SDT
+listing every code of the Hiragana, Katakana, alphanumeric (middle size) and
+JIS X 0201 Katakana sets and every cell of Kanji rows 1-8, 16-86 and 90-94,
+each followed by a separator from another set, against TSDuck 3.45 `--japan`
+and the tables of [libaribcaption](https://github.com/xqq/libaribcaption) (MIT):
+
+- 7,371 of the cells that have a character agree with libaribcaption. The
+  three others (1-33, 1-34, 1-61) are the JIS0208.TXT mappings `〜`, `‖`, `−`,
+  where libaribcaption agrees with the analyzer and the WHATWG table of
+  `golang.org/x/text` does not; the analyzer overrides x/text for these and
+  for 1-81, 1-82 and 2-44 (`¢`, `£`, `¬`).
+- Unassigned cells, JIS X 0213 characters and the private-use additional
+  symbols are U+FFFD in the analyzer; libaribcaption maps JIS X 0213 and
+  private-use code points, TSDuck drops them.
+- TSDuck differs from both on the additional Kanji 85-37 (U+57B7 instead of
+  U+5FB7 德) and 86-6 (U+4246 instead of U+4264), the Katakana iteration marks
+  0x77-0x78 (Hiragana `ゝゞ` instead of `ヽヾ`), JIS X 0208 1-32 (U+005C instead
+  of U+FF3C) and 1-61, 1-81, 1-82, 2-44 (U+FF0D, U+00A2, U+00A3, U+00AC), and
+  writes U+26D0 for the unassigned additional symbols 90-12 to 90-15, 90-18,
+  90-19 and 90-41 to 90-44.
+
+On the public TSDuck corpus file `test-062.ts` (ISDB-T, `original_network_id`
+0x7ED0, not committed), `auto` decodes the names as `ＮＨＫ総合１・秋田`,
+`ＮＨＫ総合２・秋田` and `ＮＨＫ携帯Ｇ・秋田`, TSDuck `--japan` the same with
+ASCII alphanumerics. Every other file of the corpus and every committed sample
+gives the same listing, text and JSON (apart from the added `text_encoding`
+`dvb`), as before ARIB decoding was added.
 
 ## Continuity reference stream
 

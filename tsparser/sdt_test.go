@@ -86,7 +86,7 @@ func TestSdtCollector(t *testing.T) {
 		t.Error("nil collector lists a service")
 	}
 
-	c := newSdtCollector()
+	c := newSdtCollector("")
 	other := sdtTestSection(0x46, 0, 0, 0, sdtTestService(1, serviceDescriptor(1, "P", "Other TS")))
 	if observeSdtPacket(c, buildTsPacket(0x0011, true, 0, other)) || observeSdtPacket(c, buildTsPacket(0x0012, true, 0, sdtTestSection(0x42, 0, 0, 0))) {
 		t.Fatal("SDT other or another PID completed a table")
@@ -117,7 +117,7 @@ func TestSdtCollector(t *testing.T) {
 	if r := c.reportService(1); r != nil {
 		t.Errorf("service 1 kept after the update: %+v", r)
 	}
-	want := ReportService{ServiceType: "0x02", ServiceTypeDescription: "digital radio sound service", ProviderName: "Prö", NameHex: "110041"}
+	want := ReportService{ServiceType: "0x02", ServiceTypeDescription: "digital radio sound service", TextEncoding: "dvb", ProviderName: "Prö", NameHex: "110041"}
 	if r := c.reportService(2); r == nil || *r != want {
 		t.Errorf("service 2: %+v", r)
 	}
@@ -147,6 +147,71 @@ func TestSdtCollector(t *testing.T) {
 	}
 	if r := c.reportService(1); r == nil || r.Name != "Wrapped" || c.reportService(2) != nil {
 		t.Errorf("after the wrap: %+v, %+v", c.reportService(1), c.reportService(2))
+	}
+}
+
+// sdtTestNetworkSection builds a one-section SDT actual of original network
+// onid.
+func sdtTestNetworkSection(onid uint16, services ...[]byte) []byte {
+	section := sdtTestSection(0x42, 0, 0, 0, services...)
+	section = section[:len(section)-4]
+	section[8], section[9] = byte(onid>>8), byte(onid)
+	c := crc32(section)
+	return append(section, byte(c>>24), byte(c>>16), byte(c>>8), byte(c))
+}
+
+func TestSdtTextEncoding(t *testing.T) {
+	// "試験" and "ＡＢ" in ARIB STD-B24; as DVB text, ";n83" and a reserved
+	// table selector.
+	kanji, alphanumeric := "\x3B\x6E\x38\x33", "\x0E\x41\x42"
+	services := sdtTestService(1, serviceDescriptor(0x01, alphanumeric, kanji))
+	for _, tc := range []struct {
+		encoding string
+		onid     uint16
+		want     ReportService
+	}{
+		// auto: ARIB for the ISDB-T networks 0x7880-0x7FE8 only.
+		{"", 0x7880, ReportService{TextEncoding: "arib", ProviderName: "ＡＢ", Name: "試験"}},
+		{"auto", 0x7FE8, ReportService{TextEncoding: "arib", ProviderName: "ＡＢ", Name: "試験"}},
+		{"auto", 0x787F, ReportService{TextEncoding: "dvb", ProviderNameHex: "0e4142", Name: ";n83"}},
+		{"auto", 0x7FE9, ReportService{TextEncoding: "dvb", ProviderNameHex: "0e4142", Name: ";n83"}},
+		{"auto", 0x0004, ReportService{TextEncoding: "dvb", ProviderNameHex: "0e4142", Name: ";n83"}},
+		// An explicit choice ignores the network.
+		{"arib", 0x0004, ReportService{TextEncoding: "arib", ProviderName: "ＡＢ", Name: "試験"}},
+		{"dvb", 0x7880, ReportService{TextEncoding: "dvb", ProviderNameHex: "0e4142", Name: ";n83"}},
+	} {
+		c := newSdtCollector(tc.encoding)
+		if !observeSdtPacket(c, buildTsPacket(0x0011, true, 0, sdtTestNetworkSection(tc.onid, services))) {
+			t.Fatalf("%q 0x%04x: table not applied", tc.encoding, tc.onid)
+		}
+		tc.want.ServiceType, tc.want.ServiceTypeDescription = "0x01", "digital television service"
+		if r := c.reportService(1); r == nil || *r != tc.want {
+			t.Errorf("%q 0x%04x: %+v", tc.encoding, tc.onid, r)
+		}
+	}
+
+	// ARIB text that cannot be decoded is reported in hex.
+	c := newSdtCollector("arib")
+	observeSdtPacket(c, buildTsPacket(0x0011, true, 0, sdtTestNetworkSection(0x0004, sdtTestService(1, serviceDescriptor(0x01, "", "\x1B\x41")))))
+	if r := c.reportService(1); r == nil || r.NameHex != "1b41" || r.Name != "" || r.TextEncoding != "arib" {
+		t.Errorf("undecodable ARIB name: %+v", r)
+	}
+	if got := c.describeService(1); got != `Service: name (undecodable) 0x1b41, provider "", service_type 0x01 (digital television service)` {
+		t.Errorf("describeService: %s", got)
+	}
+
+	if err := ValidateOptions(options.Options{TextEncoding: "utf8"}); err == nil || err.Error() != `unsupported text encoding "utf8" (expected auto, dvb or arib)` {
+		t.Errorf("ValidateOptions: %v", err)
+	}
+	for _, encoding := range []string{"", "auto", "dvb", "arib"} {
+		if err := ValidateOptions(options.Options{TextEncoding: encoding}); err != nil {
+			t.Errorf("ValidateOptions %q: %v", encoding, err)
+		}
+	}
+
+	// A section too short for original_network_id is parsed without one.
+	if section, err := parseSdtSection([]byte{0x42, 0xF0, 0x05, 0x00, 0x01, 0xC1, 0x00, 0x00}); err != nil || section.originalNetworkID != 0 {
+		t.Errorf("short section: %+v, %v", section, err)
 	}
 }
 

@@ -7,6 +7,7 @@ import (
 	"io"
 	"slices"
 
+	"github.com/small-teton/mpeg-ts-analyzer/v2/internal/aribtext"
 	"github.com/small-teton/mpeg-ts-analyzer/v2/options"
 )
 
@@ -17,6 +18,30 @@ import (
 // are assembled with the PAT and PMT rules (psiAssembler); the latest complete
 // table of the scan is reported. An SDT is never required: a problem with one
 // leaves the names out without a warning, and no verdict depends on it.
+//
+// Names are decoded with the DVB character tables (EN 300 468 Annex A) or the
+// ARIB STD-B24 8-unit code of Japanese ISDB broadcasts, as --text-encoding
+// selects. An ARIB string has no table selector and can read as valid DVB
+// text, so the coding cannot be told from the string. auto decodes ARIB text
+// when the SDT's original_network_id is one ARIB assigns to terrestrial
+// networks (0x7880-0x7FE8), which DVB never allocates. The values of the ISDB
+// satellite networks (BS 0x0004, CS 0x0006, 0x0007 and 0x000A) are also
+// allocated to DVB networks, so auto reads them as DVB; --text-encoding arib
+// decodes them.
+
+// Values of --text-encoding.
+const (
+	textEncodingAuto = "auto"
+	textEncodingDVB  = "dvb"
+	textEncodingARIB = "arib"
+)
+
+// aribTerrestrialNetworks are the original_network_id values of ISDB-T (ARIB
+// TR-B14).
+const (
+	aribTerrestrialNetworkFirst = 0x7880
+	aribTerrestrialNetworkLast  = 0x7FE8
+)
 
 const (
 	sdtPidValue                 = 0x0011
@@ -41,12 +66,16 @@ type sdtService struct {
 
 // sdtSection is the service loop of one SDT section.
 type sdtSection struct {
-	raw      []byte
-	services []sdtService
+	raw               []byte
+	originalNetworkID uint16
+	services          []sdtService
 }
 
 func parseSdtSection(data []byte) (*sdtSection, error) {
 	section := &sdtSection{raw: data}
+	if len(data) >= sdtSectionHeaderSize {
+		section.originalNetworkID = uint16(data[8])<<8 | uint16(data[9])
+	}
 	end := len(data) - 4 // CRC_32
 	for i := sdtSectionHeaderSize; i < end; {
 		if end-i < sdtServiceHeaderSize {
@@ -94,17 +123,20 @@ func (s *sdtService) parseServiceDescriptor(body []byte) {
 // superseded version, so the names never roll back. version_number wraps after
 // 31, so a reused version with different content is applied.
 type sdtCollector struct {
-	reader    psiSectionReader
-	assembler *psiAssembler[*sdtSection]
-	services  map[uint16]sdtService // of the active table; nil before one
-	version   uint8                 // of the active table
-	history   map[uint8][][]byte    // sections of the last table applied with each version_number
+	reader            psiSectionReader
+	assembler         *psiAssembler[*sdtSection]
+	textEncoding      string                // --text-encoding
+	services          map[uint16]sdtService // of the active table; nil before one
+	version           uint8                 // of the active table
+	originalNetworkID uint16                // of the active table
+	history           map[uint8][][]byte    // sections of the last table applied with each version_number
 }
 
-func newSdtCollector() *sdtCollector {
+func newSdtCollector(textEncoding string) *sdtCollector {
 	return &sdtCollector{
-		assembler: &psiAssembler[*sdtSection]{name: "SDT", tableID: sdtActualTableID, anyExtension: true, parse: parseSdtSection},
-		history:   make(map[uint8][][]byte),
+		assembler:    &psiAssembler[*sdtSection]{name: "SDT", tableID: sdtActualTableID, anyExtension: true, parse: parseSdtSection},
+		textEncoding: textEncoding,
+		history:      make(map[uint8][][]byte),
 	}
 }
 
@@ -132,7 +164,7 @@ func (c *sdtCollector) observe(tsPacket *TsPacket, pos int64) bool {
 		if previous, seen := c.history[version]; seen && slices.EqualFunc(previous, raw, bytes.Equal) {
 			continue
 		}
-		c.history[version], c.version = raw, version
+		c.history[version], c.version, c.originalNetworkID = raw, version, table[0].originalNetworkID
 		// A service listed in several sections keeps its first entry.
 		c.services = make(map[uint16]sdtService)
 		for _, s := range table {
@@ -163,7 +195,7 @@ func (c *sdtCollector) service(programNumber uint16) (sdtService, bool) {
 // PCR has been seen by then. It also ends with the input or the range. count
 // is the number of packets read, including the current one.
 func findSdt(reader io.ReadSeeker, start int64, options options.Options, packetSize int, endOffset int64) *sdtCollector {
-	collector := newSdtCollector()
+	collector := newSdtCollector(options.TextEncoding)
 	if _, err := reader.Seek(start, io.SeekStart); err != nil {
 		return collector
 	}
@@ -197,10 +229,12 @@ func findSdt(reader io.ReadSeeker, start int64, options options.Options, packetS
 
 // ReportService describes a program's service from the SDT actual. Each name
 // is decoded text, or its raw bytes in hex (with the leading character-table
-// byte) when the character table is not supported.
+// byte of DVB text) when it cannot be decoded. TextEncoding is the coding the
+// names were decoded with: dvb or arib.
 type ReportService struct {
 	ServiceType            string `json:"service_type,omitempty"`
 	ServiceTypeDescription string `json:"service_type_description,omitempty"`
+	TextEncoding           string `json:"text_encoding,omitempty"`
 	ProviderName           string `json:"provider_name,omitempty"`
 	ProviderNameHex        string `json:"provider_name_hex,omitempty"`
 	Name                   string `json:"name,omitempty"`
@@ -217,14 +251,31 @@ func (c *sdtCollector) reportService(programNumber uint16) *ReportService {
 	if service.hasServiceDescriptor {
 		r.ServiceType = fmt.Sprintf("0x%02x", service.serviceType)
 		r.ServiceTypeDescription = serviceTypeString(service.serviceType)
-		r.ProviderName, r.ProviderNameHex = reportDVBText(service.provider)
-		r.Name, r.NameHex = reportDVBText(service.name)
+		r.TextEncoding = c.nameEncoding()
+		decode := decodeDVBText
+		if r.TextEncoding == textEncodingARIB {
+			decode = aribtext.Decode
+		}
+		r.ProviderName, r.ProviderNameHex = reportText(service.provider, decode)
+		r.Name, r.NameHex = reportText(service.name, decode)
 	}
 	return r
 }
 
-func reportDVBText(b []byte) (text, rawHex string) {
-	if text, ok := decodeDVBText(b); ok {
+// nameEncoding resolves --text-encoding for the active table.
+func (c *sdtCollector) nameEncoding() string {
+	switch c.textEncoding {
+	case textEncodingDVB, textEncodingARIB:
+		return c.textEncoding
+	}
+	if c.originalNetworkID >= aribTerrestrialNetworkFirst && c.originalNetworkID <= aribTerrestrialNetworkLast {
+		return textEncodingARIB
+	}
+	return textEncodingDVB
+}
+
+func reportText(b []byte, decode func([]byte) (string, bool)) (text, rawHex string) {
+	if text, ok := decode(b); ok {
 		return text, ""
 	}
 	return "", hex.EncodeToString(b)

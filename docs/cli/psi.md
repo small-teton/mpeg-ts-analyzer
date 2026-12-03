@@ -87,9 +87,10 @@ after the tables have been collected are described in
 
 ## Service names (SDT)
 
-DVB streams, and streams written by FFmpeg (`-metadata service_name=...`,
-`-metadata service_provider=...`), name their programs in the SDT (Service
-Description Table, ETSI EN 300 468) on PID 0x0011. The analyzer reads the SDT
+DVB streams, Japanese ISDB broadcasts, and streams written by FFmpeg
+(`-metadata service_name=...`, `-metadata service_provider=...`), name their
+programs in the SDT (Service Description Table, ETSI EN 300 468) on PID
+0x0011. The analyzer reads the SDT
 of the analyzed transport stream (SDT actual, `table_id` 0x42); the SDT of
 other transport streams (`table_id` 0x46) and other tables on the PID are
 ignored. A service is matched to the program whose `program_number` equals its
@@ -116,26 +117,86 @@ SDT is used once every section has arrived.
 "service": {
   "service_type": "0x01",
   "service_type_description": "digital television service",
+  "text_encoding": "dvb",
   "provider_name": "FFmpeg",
   "name": "Service01"
 }
 ```
 
-`service_type`, `service_type_description`, `provider_name` and `name` come
-from the service's service_descriptor (tag 0x48) and are absent without one;
-an empty name is also absent. Names are decoded from the DVB character tables
-(EN 300 468 Annex A): the default table (ISO/IEC 6937, with the euro sign at
-0xA4), ISO/IEC 8859 parts selected by the first byte (0x01-0x0B, or 0x10 0x00
-0xNN) and UTF-8 (0x15). Control codes 0x8A (line break) become `\n`; the other
-control codes, such as character emphasis, are dropped. A name in another
-table (UCS-2, KS X 1001, GB2312, Big5, an `encoding_type_id`, ARIB STD-B24 text
-of Japanese broadcasts), or with a code its table does not assign, is reported
-as `name_hex` or `provider_name_hex` instead: the raw bytes, including the
-table selector, as lowercase hex.
+`service_type`, `service_type_description`, `text_encoding`, `provider_name`
+and `name` come from the service's service_descriptor (tag 0x48) and are
+absent without one; an empty name is also absent. `text_encoding` is the
+character coding the names were decoded with, `dvb` or `arib`, chosen by
+[`--text-encoding`](#character-coding-dvb-or-arib).
+
+### DVB text
+
+DVB names are decoded from the character tables of EN 300 468 Annex A: the
+default table (ISO/IEC 6937, with the euro sign at 0xA4), ISO/IEC 8859 parts
+selected by the first byte (0x01-0x0B, or 0x10 0x00 0xNN) and UTF-8 (0x15).
+Control codes 0x8A (line break) become `\n`; the other control codes, such as
+character emphasis, are dropped. A name in another table (UCS-2, KS X 1001,
+GB2312, Big5, an `encoding_type_id`), or with a code its table does not
+assign, is reported as `name_hex` or `provider_name_hex` instead: the raw
+bytes, including the table selector, as lowercase hex.
 
 ```
 Service: name (undecodable) 0x110041, provider "Prö", service_type 0x02 (digital radio sound service)
 ```
+
+### ARIB STD-B24 text
+
+Japanese ISDB broadcasts (ISDB-T terrestrial, ISDB-S satellite) code their
+names in the 8-unit code of ARIB STD-B24 (Volume 1, Part 2, Chapter 7). The
+analyzer decodes what service and provider names use:
+
+- the graphic sets Kanji (JIS X 0208 with the ARIB additional Kanji and
+  symbols), Hiragana, Katakana, JIS X 0201 Katakana, alphanumeric and their
+  proportional variants, designated into G0-G3 by escape sequences and
+  invoked by the locking shifts LS0-LS3, LS1R-LS3R and the single shifts SS2
+  and SS3, starting from the initial state of STD-B24 (G0 Kanji, G1
+  alphanumeric, G2 Hiragana, G3 Katakana; G0 in GL, G2 in GR);
+- the ARIB additional symbols (rows 90-94, such as 🅊 [HV], 🈑 [字], circled
+  numbers) and additional Kanji (rows 85-86), with their Unicode 5.2 mappings;
+- character size: alphanumeric characters and spaces are full width (`Ａ`,
+  U+3000) in normal size and half width (ASCII) after MSZ or SSZ;
+- other display controls (colors, positions, flashing, CSI sequences and the
+  like) are dropped, and APR becomes a line break.
+
+JIS X 0208 characters follow the Unicode Consortium mapping (JIS0208.TXT), for
+example `〜` (U+301C) and `−` (U+2212). A valid code without a standard Unicode
+character is written as U+FFFD (`�`): an unassigned cell, a mosaic or DRCS
+(downloaded) character, a JIS X 0213 character outside JIS X 0208, and the
+additional symbols that Unicode maps only to private-use code points (92-26 to
+92-31 and 92-56 to 92-85). A name with a malformed or unsupported code (a
+truncated or unknown escape sequence, an undefined control code, a control
+parameter outside the values STD-B24 defines, a CSI sequence that its Table
+7-17 does not define, a macro, 0xA0 or 0xFF) is reported in hex, as for DVB
+text.
+
+```
+Service: name "試験ほうそうテレビ１", provider "ARIB Test", service_type 0x01 (digital television service)
+```
+
+`service_type_description` keeps the EN 300 468 names, so the ISDB service
+types 0x80-0xFE read `user defined`.
+
+### Character coding: DVB or ARIB
+
+An ARIB string has no table selector, and its bytes are often valid DVB text
+too: `ＮＨＫ` in ARIB is `#N#H#K` in the DVB default table. The coding cannot be
+told from the string, so `--text-encoding` chooses it for the whole SDT:
+
+| Value | Names are decoded as |
+| --- | --- |
+| `auto` (default) | ARIB text when the SDT's `original_network_id` is in 0x7880-0x7FE8, the range ARIB assigns to terrestrial (ISDB-T) networks, which DVB never allocates; DVB text otherwise. |
+| `dvb` | DVB text. |
+| `arib` | ARIB text. |
+
+The ISDB satellite networks (BS 0x0004, CS 0x0006, 0x0007 and 0x000A) use
+`original_network_id` values that DVB also allocates, to SES Astra, so `auto`
+cannot tell them from DVB networks and reads them as DVB. Decode BS and CS
+recordings with `--text-encoding arib`.
 
 ## PAT and PMT version changes
 

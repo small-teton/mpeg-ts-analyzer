@@ -88,5 +88,6 @@ func init() {
 	rootCmd.Flags().Int64Var(&opt.RangeOffset, "range-offset", 0, "With --output packet: start of the scan range searched for the packet's PES or section.")
 	rootCmd.Flags().Int64Var(&opt.RangeLimit, "range-limit", 0, "With --output packet: length of that scan range in bytes (0 = to the end of the file).")
 	rootCmd.Flags().StringVar(&opt.Progress, "progress", "", "Write progress events to stderr in this format: json.")
+	rootCmd.Flags().StringVar(&opt.TextEncoding, "text-encoding", "auto", "Character coding of SDT service and provider names: auto (ARIB STD-B24 for an ISDB terrestrial network, DVB otherwise), dvb or arib.")
 	rootCmd.Flags().BoolVar(&opt.Capabilities, "capabilities", false, "Print the supported machine-readable outputs as JSON and exit (no input file).")
 }

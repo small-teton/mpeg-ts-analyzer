@@ -127,10 +127,10 @@ make clean      # remove build/coverage artifacts
 The version string is managed in the [`VERSION`](https://github.com/small-teton/mpeg-ts-analyzer/blob/master/VERSION) file and injected
 at build time.
 
-Coverage is measured for the `bitbuffer`, `tsparser` and `internal/analysis`
-packages only. The CLI entry point (`cmd`, `main.go`) is excluded from coverage
-targets. Each of the three packages must maintain 100% coverage through its own
-tests. [Architecture](architecture.md) describes what belongs in each package.
+Coverage is measured for the `bitbuffer`, `tsparser`, `internal/analysis` and
+`internal/aribtext` packages only. The CLI entry point (`cmd`, `main.go`) is
+excluded from coverage targets. Each of the four packages must maintain 100%
+coverage through its own tests. [Architecture](architecture.md) describes what belongs in each package.
 
 The JSON outputs are validated against the checked-in schemas
 (`docs/json-schema-v2.json`, `docs/json-schema-analysis-v2.json` and

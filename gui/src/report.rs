@@ -1281,6 +1281,18 @@ mod tests {
             two_lines.service.as_ref().map(Service::summary).as_deref(),
             Some("Service \"News One\" (Broad caster)")
         );
+        // ARIB STD-B24 names arrive decoded, with their text_encoding.
+        let arib = program_with(
+            r#""service": {"text_encoding": "arib", "name": "試験ほうそうテレビ１", "provider_name": "放送"},"#,
+        );
+        assert_eq!(
+            arib.label(),
+            "3 · 試験ほうそうテレビ１ · H.264 video (PMT 0x0100)"
+        );
+        assert_eq!(
+            arib.service.as_ref().map(Service::summary).as_deref(),
+            Some("Service \"試験ほうそうテレビ１\" (放送)")
+        );
     }
 
     #[test]

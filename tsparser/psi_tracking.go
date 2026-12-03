@@ -131,7 +131,7 @@ func newPsiTracker(pat *patTable, continuity *continuityCounterSummary, options 
 		patHistory:  map[uint8]*patTable{first.versionNumber: pat},
 		pat:         &psiAssembler[*Pat]{name: "PAT", tableID: 0x00, extension: first.transportStreamID, parse: parsePatSection},
 		warned:      make(map[string]bool),
-		sdt:         newSdtCollector(),
+		sdt:         newSdtCollector(options.TextEncoding),
 	}
 }
 
