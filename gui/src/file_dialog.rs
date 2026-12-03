@@ -71,6 +71,18 @@ impl FilePick {
         }
     }
 
+    /// A dialog that stays open, for tests of the app.
+    #[cfg(test)]
+    pub fn open_for_test(ctx: &egui::Context) -> Self {
+        Self::new(Box::pin(std::future::pending()), ctx)
+    }
+
+    /// A dialog that has closed with `path`, for tests of the app.
+    #[cfg(test)]
+    pub fn closed_for_test(ctx: &egui::Context, path: Option<PathBuf>) -> Self {
+        Self::new(Box::pin(std::future::ready(path)), ctx)
+    }
+
     /// The chosen path once the dialog has closed.
     pub fn poll(&mut self) -> Poll<Option<PathBuf>> {
         self.future
@@ -79,14 +91,31 @@ impl FilePick {
     }
 }
 
-/// Polls `pick` and clears it once the dialog has closed: the chosen path,
-/// or `None` while it is open, when it was cancelled or when there is none.
-pub fn take_result(pick: &mut Option<FilePick>) -> Option<PathBuf> {
-    let Poll::Ready(path) = pick.as_mut()?.poll() else {
+/// What the open file dialog chooses. The GUI keeps at most one file dialog
+/// open: on Windows and Linux the window stays usable while one is open, and
+/// two unparented dialogs would leave it unclear which choice applies.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Purpose {
+    /// The transport stream to open (Open…).
+    Input,
+    /// The CLI path in Settings (Browse…).
+    CliPath,
+}
+
+/// The file dialog that is open, and what it chooses.
+pub type Pending = Option<(Purpose, FilePick)>;
+
+/// Polls the open dialog and clears it once it has closed: what it chose and
+/// the chosen path, or `None` while it is open, when it was cancelled or when
+/// there is none.
+pub fn take_result(pending: &mut Pending) -> Option<(Purpose, PathBuf)> {
+    let (purpose, pick) = pending.as_mut()?;
+    let Poll::Ready(path) = pick.poll() else {
         return None;
     };
-    *pick = None;
-    path
+    let purpose = *purpose;
+    *pending = None;
+    Some((purpose, path?))
 }
 
 #[cfg(test)]
@@ -115,7 +144,7 @@ mod tests {
         }
     }
 
-    fn gate(path: Option<&str>) -> (FilePick, Arc<AtomicBool>, Arc<Mutex<Option<Waker>>>) {
+    fn gate(path: Option<&str>) -> (Pending, Arc<AtomicBool>, Arc<Mutex<Option<Waker>>>) {
         let ready = Arc::new(AtomicBool::new(false));
         let waker = Arc::new(Mutex::new(None));
         let future = Gate {
@@ -124,34 +153,34 @@ mod tests {
             path: path.map(PathBuf::from),
         };
         let pick = FilePick::new(Box::pin(future), &egui::Context::default());
-        (pick, ready, waker)
+        (Some((Purpose::CliPath, pick)), ready, waker)
     }
 
     #[test]
     fn an_open_dialog_returns_nothing_and_stays() {
-        let (pick, _, _) = gate(Some("/in.ts"));
-        let mut pick = Some(pick);
+        let (mut pick, _, _) = gate(Some("/in.ts"));
         assert_eq!(take_result(&mut pick), None);
         assert!(pick.is_some());
     }
 
     #[test]
     fn a_closed_dialog_returns_its_path_once() {
-        let (pick, ready, waker) = gate(Some("/in.ts"));
-        let mut pick = Some(pick);
+        let (mut pick, ready, waker) = gate(Some("/in.ts"));
         assert_eq!(take_result(&mut pick), None);
         ready.store(true, Ordering::SeqCst);
         // The completion wakes the UI, which then polls again.
         waker.lock().unwrap().take().expect("waker").wake();
-        assert_eq!(take_result(&mut pick), Some(PathBuf::from("/in.ts")));
+        assert_eq!(
+            take_result(&mut pick),
+            Some((Purpose::CliPath, PathBuf::from("/in.ts")))
+        );
         assert!(pick.is_none());
         assert_eq!(take_result(&mut pick), None);
     }
 
     #[test]
     fn a_cancelled_dialog_returns_nothing_and_closes() {
-        let (pick, ready, _) = gate(None);
-        let mut pick = Some(pick);
+        let (mut pick, ready, _) = gate(None);
         ready.store(true, Ordering::SeqCst);
         assert_eq!(take_result(&mut pick), None);
         assert!(pick.is_none());

@@ -15,6 +15,7 @@ use egui_kittest::{Harness, Node};
 use super::App;
 use super::state::{AnalysisSession, CliState};
 use crate::cli::Cli;
+use crate::file_dialog::{FilePick, Purpose};
 use crate::range_bar::AnalysisRange;
 use crate::report::{AnalysisReport, PacketDetail, PacketsPage};
 use crate::settings::Settings;
@@ -178,6 +179,49 @@ fn empty_state_says_what_blocks_start() {
     unreadable.open(PathBuf::from("/no/such/file.ts"));
     let harness = self::harness(unreadable);
     harness.get_by_label("This file cannot be analyzed. Open another MPEG-TS file.");
+}
+
+fn open_button<'a>(harness: &'a Harness<'_, App>) -> Node<'a> {
+    harness.get_by(|node| {
+        node.role() == Role::Button && node.label().is_some_and(|label| label.ends_with("Open…"))
+    })
+}
+
+#[test]
+fn one_file_dialog_at_a_time_and_its_choice_applies() {
+    let ctx = egui::Context::default();
+    let mut waiting = app(Ok(checked_cli()));
+    waiting.file_dialog = Some((Purpose::CliPath, FilePick::open_for_test(&ctx)));
+    let mut harness = harness(waiting);
+    assert!(
+        open_button(&harness).accesskit_node().is_disabled(),
+        "Open… while Browse… is open"
+    );
+    assert!(harness.state().file_dialog.is_some());
+
+    harness.state_mut().file_dialog = Some((
+        Purpose::Input,
+        FilePick::closed_for_test(&ctx, Some(sample())),
+    ));
+    harness.run();
+    assert_eq!(harness.state().input, Some(sample()));
+    assert!(harness.state().file_dialog.is_none());
+    assert!(!open_button(&harness).accesskit_node().is_disabled());
+
+    let cli = PathBuf::from("/no/such/cli");
+    harness.state_mut().file_dialog = Some((
+        Purpose::CliPath,
+        FilePick::closed_for_test(&ctx, Some(cli.clone())),
+    ));
+    harness.run();
+    assert_eq!(harness.state().settings.cli_path, cli.display().to_string());
+    assert_eq!(harness.state().input, Some(sample()), "the input is kept");
+
+    // Cancelled: nothing changes.
+    harness.state_mut().file_dialog = Some((Purpose::Input, FilePick::closed_for_test(&ctx, None)));
+    harness.run();
+    assert_eq!(harness.state().input, Some(sample()));
+    assert!(harness.state().file_dialog.is_none());
 }
 
 #[test]
