@@ -18,12 +18,14 @@
 // X 0213 characters outside JIS X 0208, private-use additional symbols and
 // unassigned cells) becomes [Replacement]. A string with a malformed or
 // unsupported code (a truncated or unknown escape sequence, an undefined
-// control code, a control parameter outside the values STD-B24 defines, a
-// macro, 0xA0 or 0xFF) is not decoded.
+// control code, a control parameter outside the values STD-B24 defines, a CSI
+// sequence that Table 7-17 does not define, a macro, 0xA0 or 0xFF) is not
+// decoded.
 package aribtext
 
 import (
 	"bytes"
+	"regexp"
 	"strings"
 	"unicode/utf8"
 
@@ -309,15 +311,46 @@ func (d *decoder) control1(c byte) bool {
 	return true
 }
 
-// csi skips a control sequence: parameters, then a final byte 0x40-0x6F.
+// csiForms are the extension controls of Table 7-17, by final byte: the
+// parameters and intermediate characters between CSI and the final byte.
+var csiForms = map[byte]*regexp.Regexp{
+	0x53: regexp.MustCompile(`^(\d+ |8;[013];\d+(;\d*)? )$`), // SWF
+	0x54: regexp.MustCompile(`^[0234] $`),                    // CCC
+	0x6E: regexp.MustCompile(`^\d+ $`),                       // RCS
+	0x61: regexp.MustCompile(`^\d+;\d+ $`),                   // ACPS
+	0x56: regexp.MustCompile(`^\d+;\d+ $`),                   // SDF
+	0x5F: regexp.MustCompile(`^\d+;\d+ $`),                   // SDP
+	0x57: regexp.MustCompile(`^\d+;\d+ $`),                   // SSM
+	0x5B: regexp.MustCompile(`^$`),                           // PLD
+	0x5C: regexp.MustCompile(`^$`),                           // PLU
+	0x58: regexp.MustCompile(`^\d+ $`),                       // SHS
+	0x59: regexp.MustCompile(`^\d+ $`),                       // SVS
+	0x42: regexp.MustCompile(`^\d+;\d+ $`),                   // GSM
+	0x5D: regexp.MustCompile(`^[01] $`),                      // GAA
+	0x5E: regexp.MustCompile(`^[0-3];\d{4} $`),               // SRC
+	0x62: regexp.MustCompile(`^\d;[0-3];\d+ $`),              // TCC
+	0x65: regexp.MustCompile(`^\d+ $`),                       // CFS
+	0x63: regexp.MustCompile(`^[0-3](;\d{4})? $`),            // ORN
+	0x64: regexp.MustCompile(`^[0-3] $`),                     // MDF
+	0x66: regexp.MustCompile(`^[01] $`),                      // XCS
+	0x68: regexp.MustCompile(`^\d+ $`),                       // PRA
+	0x69: regexp.MustCompile(`^[0-5] $`),                     // ACS
+	0x6F: regexp.MustCompile(`^$`),                           // SCS
+}
+
+// csi skips a control sequence of Table 7-17: parameters and intermediate
+// characters, then a final byte 0x40-0x6F that names the control and the form
+// they must have.
 func (d *decoder) csi() bool {
+	start := d.i
 	for {
 		c, ok := d.next()
 		switch {
 		case !ok:
 			return false
 		case c >= 0x40 && c <= 0x6F:
-			return true
+			form, ok := csiForms[c]
+			return ok && form.Match(d.b[start:d.i-1])
 		case c != 0x20 && (c < 0x30 || c > 0x3B):
 			return false
 		}
