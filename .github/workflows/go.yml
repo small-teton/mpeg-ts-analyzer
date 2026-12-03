@@ -135,6 +135,7 @@ jobs:
         go test -coverprofile=out/bitbuffer.out -covermode=set ./bitbuffer/...
         go test -coverprofile=out/tsparser.out -covermode=set ./tsparser/...
         go test -coverprofile=out/analysis.out -covermode=set ./internal/analysis/...
+        go test -coverprofile=out/aribtext.out -covermode=set ./internal/aribtext/...
 
         echo "=== bitbuffer ==="
         go tool cover -func=out/bitbuffer.out
@@ -144,16 +145,21 @@ jobs:
         echo ""
         echo "=== analysis ==="
         go tool cover -func=out/analysis.out
+        echo ""
+        echo "=== aribtext ==="
+        go tool cover -func=out/aribtext.out
 
         bitbuffer=$(go tool cover -func=out/bitbuffer.out | awk '/^total:/ {gsub(/%/, "", $3); print $3}')
         tsparser=$(go tool cover -func=out/tsparser.out | awk '/^total:/ {gsub(/%/, "", $3); print $3}')
         analysis=$(go tool cover -func=out/analysis.out | awk '/^total:/ {gsub(/%/, "", $3); print $3}')
+        aribtext=$(go tool cover -func=out/aribtext.out | awk '/^total:/ {gsub(/%/, "", $3); print $3}')
         echo "bitbuffer=$bitbuffer" >> "$GITHUB_OUTPUT"
         echo "tsparser=$tsparser" >> "$GITHUB_OUTPUT"
         echo "analysis=$analysis" >> "$GITHUB_OUTPUT"
+        echo "aribtext=$aribtext" >> "$GITHUB_OUTPUT"
 
-        if [ "$bitbuffer" != "100.0" ] || [ "$tsparser" != "100.0" ] || [ "$analysis" != "100.0" ]; then
-          echo "Expected 100.0% coverage for bitbuffer, tsparser and analysis; got $bitbuffer%, $tsparser% and $analysis%."
+        if [ "$bitbuffer" != "100.0" ] || [ "$tsparser" != "100.0" ] || [ "$analysis" != "100.0" ] || [ "$aribtext" != "100.0" ]; then
+          echo "Expected 100.0% coverage for bitbuffer, tsparser, analysis and aribtext; got $bitbuffer%, $tsparser%, $analysis% and $aribtext%."
           exit 1
         fi
 

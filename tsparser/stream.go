@@ -17,6 +17,11 @@ func ValidateOptions(options options.Options) error {
 	if options.Progress != "" && options.Progress != "json" {
 		return fmt.Errorf("unsupported progress format %q (expected json)", options.Progress)
 	}
+	switch options.TextEncoding {
+	case "", textEncodingAuto, textEncodingDVB, textEncodingARIB:
+	default:
+		return fmt.Errorf("unsupported text encoding %q (expected auto, dvb or arib)", options.TextEncoding)
+	}
 	if options.Offset < 0 {
 		return fmt.Errorf("--offset must not be negative (got %d)", options.Offset)
 	}

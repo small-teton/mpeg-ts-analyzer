@@ -548,14 +548,18 @@ answered.
   OS appearance like the rest of the GUI.
 - Fonts: Inter (UI; SemiBold for headings), JetBrains Mono (data), Phosphor
   icons. All bundled under `gui/assets/fonts/` with their licenses.
-- Japanese file names and paths use a font the OS ships, added as the last
+- Japanese file names and paths, and Japanese service names decoded by the
+  CLI from ARIB STD-B24 text, use a font the OS ships, added as the last
   fallback of every family: Hiragino Sans (or Hiragino Sans GB) on macOS; Yu Gothic, Meiryo or MS
   Gothic on Windows; Noto Sans CJK or Droid Sans Fallback on Linux, then
   whatever `fc-match sans-serif:lang=ja` returns (run only when none of those
   paths can be read). Only one font is added, so Chinese and Korean text shows
   as far as that font covers it (Noto Sans CJK covers both; Hiragino Sans does
   not cover Hangul). Without a font, Japanese characters show as boxes; the
-  rest of the GUI is unaffected.
+  rest of the GUI is unaffected. No font is bundled for them, so they add
+  nothing to the package size. ARIB additional symbols that Unicode places in
+  the emoji and enclosed-character blocks (such as 🅊 [HV] or 🈑 [字]) show as
+  boxes unless that font covers them.
 - Phosphor is registered as its own font family `icons` and always selected
   explicitly (`icons::text`, `icons::font`). As a fallback font its Private Use
   Area codepoints collide with glyphs in other fonts.
@@ -868,8 +872,11 @@ star (#215). It is a row of the root shell, not a dialog
 
 ## Open questions
 
-- ARIB text for Japanese broadcasts (ISDB) is not decoded, so those services
-  are labeled without a name.
+- ISDB satellite (BS/CS) service names: the CLI decodes ARIB STD-B24 text by
+  itself only on ISDB terrestrial networks (`--text-encoding auto`); BS and CS
+  recordings need `--text-encoding arib`, which the GUI does not pass, so their
+  names show as undecodable. A setting for the text encoding would cover
+  them.
 - Renderer choice (wgpu or glow) after testing on older GPUs, virtual machines
   and remote desktops.
 - Windows shows the icon on the window and taskbar (set at runtime), but the

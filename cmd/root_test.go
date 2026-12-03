@@ -181,6 +181,7 @@ func TestRejectsInvalidOptionsBeforeRunning(t *testing.T) {
 		{[]string{"--capabilities", "--format", "json", "--offset", "188"}, "--capabilities cannot be combined with --format, --offset"},
 		{[]string{"input.ts", "--progress", "xml"}, `unsupported progress format "xml"`},
 		{[]string{"input.ts", "--offset", "-1"}, "--offset must not be negative"},
+		{[]string{"input.ts", "--text-encoding", "utf8"}, `unsupported text encoding "utf8" (expected auto, dvb or arib)`},
 		{[]string{"input.ts", "--limit", "-9223372036854775808"}, "--limit must not be negative"},
 	} {
 		t.Run(strings.Join(tt.args, " "), func(t *testing.T) {

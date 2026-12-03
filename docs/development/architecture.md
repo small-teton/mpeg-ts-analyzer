@@ -14,11 +14,14 @@ as a subprocess and contains no analysis logic; see the
 | `bitbuffer` | Bit-level reading of byte buffers. |
 | `tsparser` | Packet-size detection (188-byte TS, 192-byte M2TS, 204-byte TS with a 16-byte trailer) and physical framing (`framing.go`: only the 188 TS packet bytes reach the parser), synchronization and recovery, decoding of TS headers, adaptation fields, PSI (PAT, PMT, SDT) and PES headers, byte offsets, and the decision whether bytes can be parsed and trusted. It also orchestrates the single pass over the analyzed range (`scanPrograms`, `programAnalyzer`, `rangeAnalysis`) and holds the public report types and their text and JSON rendering. |
 | `internal/analysis` (package `analysis`) | Bounded state across observations, metrics, whether a check applies, thresholds and the status of each transport check. |
+| `internal/aribtext` (package `aribtext`) | Decoding of ARIB STD-B24 8-unit-code text (Japanese ISDB) to UTF-8, independent of the transport stream. `tsparser` decides when a string is ARIB text and calls it. |
 
 Dependencies point one way:
 
 ```text
 cmd ──▶ tsparser ──▶ internal/analysis
+            │
+            ├──────▶ internal/aribtext ──▶ golang.org/x/text
             │
             └──────▶ bitbuffer, options
 ```

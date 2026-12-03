@@ -100,6 +100,7 @@ $ ./mpeg-ts-analyzer sample_data/sample_188byte_video_mpeg2_320x240_25fps_audio_
       "service": {
         "service_type": "0x01",
         "service_type_description": "digital television service",
+        "text_encoding": "dvb",
         "provider_name": "FFmpeg",
         "name": "Service01"
       },
@@ -616,8 +617,12 @@ and × 204/188 gives its `bitrate-204`, 32,507,936 b/s.
 `failure_policy` is present when `--fail-on` or `--fail-on-error` selected a
 CI failure policy and a program was analyzed; see [Failure policy](#failure-policy).
 
-`programs[].service` is the program's service from the DVB SDT, when the
-stream carries one; see [Service names (SDT)](../cli/psi.md#service-names-sdt).
+`programs[].service` is the program's service from the SDT, when the stream
+carries one; see [Service names (SDT)](../cli/psi.md#service-names-sdt). Its
+`text_encoding` (`dvb` or `arib`) is the character coding of `name` and
+`provider_name`, chosen by `--text-encoding`: ARIB STD-B24 text of a Japanese
+ISDB broadcast that used to be reported only as `name_hex` /
+`provider_name_hex` is now decoded into `name` / `provider_name`.
 
 When the PAT or the selected program's PMT changes version during the
 analysis, `psi_transitions` lists each applied change; `programs` keeps the
@@ -2189,7 +2194,7 @@ Abridged output for the two-program sample:
       "pmt_pid": "0x1000",
       "pcr_pid": "0x0100",
       "elementary_streams": [ ... ],
-      "service": { "service_type": "0x01", "service_type_description": "digital television service", "provider_name": "FFmpeg", "name": "Main" },
+      "service": { "service_type": "0x01", "service_type_description": "digital television service", "text_encoding": "dvb", "provider_name": "FFmpeg", "name": "Main" },
       "status": "complete",
       "analysis_start_offset_bytes": 25380,
       "average_bitrate_bps": 323018.1818181818,

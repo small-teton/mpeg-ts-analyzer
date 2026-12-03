@@ -20,6 +20,7 @@ results and reference-tool cross-checks are in [Sample data](../../docs/developm
 - `packet_gaps` (188, 192, 204): a bursty remux for the per-PID maximum packet gaps — [details](../../docs/development/sample-data.md#packet-gap-sample).
 - `mux_lead` (188, 192, 204): known mux leads, including an audio preload and a late AAC PES — [details](../../docs/development/sample-data.md#mux-lead-sample).
 - `pts_gap_wraparound` (188, 192, 204): PCR-to-PTS/DTS gaps across the 33-bit wraparounds — [details](../../docs/development/sample-data.md#pcr-to-ptsdts-gap-wraparound-sample).
+- `arib_sdt` (188, 192, 204): SDT service names in ARIB STD-B24 text (Japanese ISDB) — [details](../../docs/development/sample-data.md#arib-sdt-sample).
 
 ```bash
 ./mpeg-ts-analyzer sample_data/diagnostics/sample_188byte_all_findings.ts

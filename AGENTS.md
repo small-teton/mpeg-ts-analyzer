@@ -87,11 +87,12 @@ A local (gitignored) comparison helper lives at `local/compare_bitrate.py`.
 
 ## Testing and coverage
 
-The `bitbuffer`, `tsparser` and `internal/analysis` packages must each maintain
-**100.0% statement coverage** through their own tests. The CLI entry point
-(`cmd` and `main.go`) is excluded from the coverage target.
+The `bitbuffer`, `tsparser`, `internal/analysis` and `internal/aribtext`
+packages must each maintain **100.0% statement coverage** through their own
+tests. The CLI entry point (`cmd` and `main.go`) is excluded from the coverage
+target.
 
-- After changing Go code, run `make coverage` and confirm all three packages
+- After changing Go code, run `make coverage` and confirm all four packages
   report `100.0%`.
 - Keep decoding, recovery and trust decisions in `tsparser` and aggregation,
   applicability, thresholds and statuses in `internal/analysis`, which imports

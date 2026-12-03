@@ -88,6 +88,7 @@ Flags:
       --progress string         Write progress events to stderr in this format: json.
       --range-limit int         With --output packet: length of that scan range in bytes (0 = to the end of the file).
       --range-offset int        With --output packet: start of the scan range searched for the packet's PES or section.
+      --text-encoding string    Character coding of SDT service and provider names: auto (ARIB STD-B24 for an ISDB terrestrial network, DVB otherwise), dvb or arib. (default "auto")
       --version                 show mpeg-ts-analyzer version.
 ```
 
@@ -116,6 +117,7 @@ Flags:
 | `--range-offset` | `0` | With `--output packet`, start of the scan range searched for the packet's PES or section. Negative values are rejected. |
 | `--range-limit` | `0` (to the end) | With `--output packet`, length of that scan range. Negative values are rejected. |
 | `--progress` | off | Write progress events to stderr (`json`). |
+| `--text-encoding` | `auto` | Character coding of SDT service and provider names: `auto`, `dvb` (EN 300 468 Annex A tables) or `arib` (ARIB STD-B24, Japanese ISDB). `auto` decodes ARIB text on an ISDB terrestrial network and DVB text otherwise; use `arib` for ISDB satellite (BS/CS) recordings. See [Service names](psi.md#service-names-sdt). Other values are rejected. |
 | `--capabilities` | off | Print the supported machine-readable outputs as JSON and exit. |
 
 The standard Cobra `--help` and `--version` flags are also available. Detailed

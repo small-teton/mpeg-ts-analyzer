@@ -199,5 +199,6 @@ Tracking: #101 (milestone GUI v0.1).
 | #190 | Complete wire layout of packet detail layers (detailed inspection) |
 | #89 | Capabilities query |
 | #90 | Progress events on stderr (`--progress json`) |
-| #92 | SDT service names (`programs[].service`; ARIB excluded) |
+| #92 | SDT service names (`programs[].service`) |
+| #210 | ARIB STD-B24 service names and `programs[].service.text_encoding` (`--text-encoding`, not passed by the GUI) |
 | #86 | Closed: separate scan and emission ranges are not needed |

@@ -14,6 +14,7 @@ check belongs are in [Architecture](docs/development/architecture.md).
 | `bitbuffer/` | Bit-level reading of byte buffers. 100.0% coverage required. | [Architecture](docs/development/architecture.md#packages) |
 | `tsparser/` | Packet-size detection, framing, synchronization, TS/PSI/PES decoding, the single analysis pass, and the report types with their text and JSON rendering. Also holds the fixture tests. 100.0% coverage required. | [Architecture](docs/development/architecture.md) |
 | `internal/analysis/` | Check policy: bounded aggregation, applicability, thresholds and statuses. Imports only the standard library. 100.0% coverage required. | [Architecture](docs/development/architecture.md#who-decides-what) |
+| `internal/aribtext/` | Decoder of ARIB STD-B24 text (Japanese ISDB service names) to UTF-8. 100.0% coverage required. | [Architecture](docs/development/architecture.md#packages) |
 | `go.mod`, `go.sum` | The Go module `github.com/small-teton/mpeg-ts-analyzer/v2`. | |
 
 ## Desktop GUI (Rust)
