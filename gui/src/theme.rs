@@ -284,10 +284,7 @@ fn apply_style(ctx: &egui::Context) {
 fn install_fonts(ctx: &egui::Context, with_os_japanese: bool) {
     let mut fonts = egui::FontDefinitions::default();
     for (name, bytes) in [
-        (
-            "Inter",
-            &include_bytes!("../assets/fonts/Inter-Regular.ttf")[..],
-        ),
+        ("Inter", INTER),
         (
             "Inter SemiBold",
             &include_bytes!("../assets/fonts/Inter-SemiBold.ttf")[..],
@@ -329,9 +326,13 @@ fn install_fonts(ctx: &egui::Context, with_os_japanese: bool) {
         })
         .flatten()
     {
+        let y_offset_factor = baseline_offset(INTER, &bytes).unwrap_or(0.0);
         fonts.font_data.insert(
             CJK_FONT.to_owned(),
-            Arc::new(egui::FontData::from_owned(bytes)),
+            Arc::new(egui::FontData::from_owned(bytes).tweak(egui::FontTweak {
+                y_offset_factor,
+                ..Default::default()
+            })),
         );
         for family in fonts.families.values_mut() {
             family.push(CJK_FONT.to_owned());
@@ -349,6 +350,35 @@ fn install_fonts(ctx: &egui::Context, with_os_japanese: bool) {
 }
 
 const CJK_FONT: &str = "CJK fallback";
+
+const INTER: &[u8] = include_bytes!("../assets/fonts/Inter-Regular.ttf");
+
+/// How far, as a fraction of the font size, the glyphs of `fallback` are
+/// shifted down so that its baseline meets that of `primary`.
+///
+/// epaint does not align a fallback font on the baseline: it centers the
+/// fallback's row (ascent, descent and line gap) in the primary font's row.
+/// With a fallback whose row is taller, such as Hiragino Sans (line gap half
+/// an em), its glyphs sit about a quarter of an em above Inter's baseline.
+/// The other families (Inter SemiBold, JetBrains Mono) have nearly the same
+/// metrics as Inter, so one offset serves them all.
+fn baseline_offset(primary: &[u8], fallback: &[u8]) -> Option<f32> {
+    use skrifa::MetadataProvider;
+    use skrifa::instance::{LocationRef, Size};
+    // Ascent and row height in ems, from the metrics epaint uses.
+    let metrics = |bytes: &[u8]| {
+        let font = skrifa::FontRef::from_index(bytes, 0).ok()?;
+        let m = font.metrics(Size::unscaled(), LocationRef::default());
+        let em = f32::from(m.units_per_em);
+        (em > 0.0).then(|| (m.ascent / em, (m.ascent - m.descent + m.leading) / em))
+    };
+    let (primary_ascent, primary_height) = metrics(primary)?;
+    let (fallback_ascent, fallback_height) = metrics(fallback)?;
+    // epaint puts the fallback's baseline at its ascent plus half the
+    // difference of the row heights, below the top of the row.
+    let fallback_baseline = fallback_ascent + 0.5 * (primary_height - fallback_height);
+    Some(primary_ascent - fallback_baseline)
+}
 
 /// Fonts with Japanese glyphs that the OS usually ships, in order of
 /// preference. Only the first one that can be read is used, so Chinese or
@@ -415,6 +445,29 @@ pub fn compact(ui: &mut egui::Ui) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn puts_the_fallback_on_the_baseline() {
+        // The same font needs no shift.
+        assert_eq!(baseline_offset(INTER, INTER), Some(0.0));
+        // Not a font.
+        assert_eq!(baseline_offset(INTER, b"not a font"), None);
+        // JetBrains Mono as the fallback (ascent 1.02, row 1.32 ems, against
+        // Inter's 0.969 and 1.21): nearly on the baseline already.
+        let mono = include_bytes!("../assets/fonts/JetBrainsMono-Regular.ttf");
+        let offset = baseline_offset(INTER, mono).expect("metrics");
+        assert!(
+            (offset - (0.969 - (1.020 + 0.5 * (1.210 - 1.320)))).abs() < 0.01,
+            "{offset}"
+        );
+        if cfg!(target_os = "macos") {
+            // Hiragino Sans: ascent 0.88, row 1.5 ems: drawn about 0.23 em
+            // too high without the shift.
+            let hiragino = std::fs::read(&cjk_candidates()[0]).expect("Hiragino Sans");
+            let offset = baseline_offset(INTER, &hiragino).expect("metrics");
+            assert!((offset - 0.234).abs() < 0.01, "{offset}");
+        }
+    }
 
     #[test]
     fn lists_cjk_fonts_for_this_os() {
