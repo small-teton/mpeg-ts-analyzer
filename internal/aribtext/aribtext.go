@@ -118,6 +118,21 @@ func (d *decoder) skip(n int) bool {
 	return true
 }
 
+// skipPositions consumes n parameter bytes of PAPF or APS, each in
+// 0x40-0x7F.
+func (d *decoder) skipPositions(n int) bool {
+	if len(d.b)-d.i < n {
+		return false
+	}
+	for _, p := range d.b[d.i : d.i+n] {
+		if p < 0x40 || p > 0x7F {
+			return false
+		}
+	}
+	d.i += n
+	return true
+}
+
 func (d *decoder) step() bool {
 	c, _ := d.next()
 	switch {
@@ -247,9 +262,9 @@ func (d *decoder) control0(c byte) bool {
 	case 0x1B:
 		return d.escape()
 	case 0x16: // PAPF P1
-		return d.skip(1)
+		return d.skipPositions(1)
 	case 0x1C: // APS P1 P2
-		return d.skip(2)
+		return d.skipPositions(2)
 	case 0x00, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x18, 0x1E, 0x1F:
 		// NUL, BEL, APB, APF, APD, APU, CS, CAN, RS, US
 	default:

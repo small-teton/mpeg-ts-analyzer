@@ -876,7 +876,7 @@ star (#215). It is a row of the root shell, not a dialog
   itself only on ISDB terrestrial networks (`--text-encoding auto`); BS and CS
   recordings need `--text-encoding arib`, which the GUI does not pass, so their
   names show as undecodable. A setting for the text encoding would cover
-  them.
+  them (#232).
 - Renderer choice (wgpu or glow) after testing on older GPUs, virtual machines
   and remote desktops.
 - Windows shows the icon on the window and taskbar (set at runtime), but the
