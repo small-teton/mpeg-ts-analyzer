@@ -869,6 +869,7 @@ star (#215). It is a row of the root shell, not a dialog
 | The GUI shows the CLI's statuses as they are; PCR jitter `not_assessable` is unavailable analysis, not a finding | The CLI decides whether a file-based estimate deserves a verdict (schema 2.0, #152); a variable-rate file is not evidence of a PCR fault | Downgrading or hiding `ng` in the GUI; grading the estimate in the GUI |
 | Star reminder as a reserved row above the status bar, counting successful analyses, with explicit states (#215) | Visible on every screen without covering content or blocking analysis; the state machine keeps close (defer) apart from the two completing actions | A modal; an Overview card; a floating toast; checking the star through `gh` or OAuth |
 | Modal progress dialog during analysis | Results of every analysis screen are being replaced; one clear place to wait and cancel | Per-screen overlays while other screens stay usable |
+| Asynchronous native file dialogs (Open…, Browse… for the CLI): a sheet on macOS, the frame polls the result; one open at a time, the other button disabled meanwhile | A blocking dialog runs a nested event loop inside the frame; on macOS winit aborts the process when an event, such as a trackpad gesture, arrives during it. On Windows and Linux the window stays usable, and two dialogs would leave it unclear which choice applies | rfd's blocking `FileDialog` |
 
 ## Open questions
 
