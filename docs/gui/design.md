@@ -557,9 +557,14 @@ answered.
   as far as that font covers it (Noto Sans CJK covers both; Hiragino Sans does
   not cover Hangul). Without a font, Japanese characters show as boxes; the
   rest of the GUI is unaffected. No font is bundled for them, so they add
-  nothing to the package size. ARIB additional symbols that Unicode places in
-  the emoji and enclosed-character blocks (such as 🅊 [HV] or 🈑 [字]) show as
-  boxes unless that font covers them.
+  nothing to the package size. egui centers a fallback font's row in the
+  primary font's row instead of aligning baselines, so a font with a tall row
+  (Hiragino Sans has a line gap of half an em) would sit about a quarter of an
+  em high; the GUI shifts it down by the difference of the two baselines,
+  computed from the fonts' metrics at startup (`theme::baseline_offset`). ARIB
+  additional symbols that Unicode places in the emoji and enclosed-character
+  blocks (such as 🅊 [HV] or 🈑 [字]) show as boxes unless that font covers
+  them.
 - Phosphor is registered as its own font family `icons` and always selected
   explicitly (`icons::text`, `icons::font`). As a fallback font its Private Use
   Area codepoints collide with glyphs in other fonts.
