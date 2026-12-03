@@ -18,10 +18,12 @@
 // X 0213 characters outside JIS X 0208, private-use additional symbols and
 // unassigned cells) becomes [Replacement]. A string with a malformed or
 // unsupported code (a truncated or unknown escape sequence, an undefined
-// control code, a macro, 0xA0 or 0xFF) is not decoded.
+// control code, a control parameter outside the values STD-B24 defines, a
+// macro, 0xA0 or 0xFF) is not decoded.
 package aribtext
 
 import (
+	"bytes"
 	"strings"
 	"unicode/utf8"
 
@@ -109,28 +111,16 @@ func (d *decoder) next() (byte, bool) {
 	return c, true
 }
 
-// skip consumes n parameter bytes.
-func (d *decoder) skip(n int) bool {
-	if len(d.b)-d.i < n {
-		return false
-	}
-	d.i += n
-	return true
+// param consumes a parameter byte, which must be in first-last.
+func (d *decoder) param(first, last byte) bool {
+	p, ok := d.next()
+	return ok && p >= first && p <= last
 }
 
-// skipPositions consumes n parameter bytes of PAPF or APS, each in
-// 0x40-0x7F.
-func (d *decoder) skipPositions(n int) bool {
-	if len(d.b)-d.i < n {
-		return false
-	}
-	for _, p := range d.b[d.i : d.i+n] {
-		if p < 0x40 || p > 0x7F {
-			return false
-		}
-	}
-	d.i += n
-	return true
+// paramOf consumes a parameter byte, which must be one of valid.
+func (d *decoder) paramOf(valid ...byte) bool {
+	p, ok := d.next()
+	return ok && bytes.IndexByte(valid, p) >= 0
 }
 
 func (d *decoder) step() bool {
@@ -246,7 +236,7 @@ func jisX0208(row, cell int) rune {
 	return r
 }
 
-// control0 handles a C0 code (Table 7-14).
+// control0 handles a C0 code (Table 7-15).
 func (d *decoder) control0(c byte) bool {
 	switch c {
 	case 0x0D: // APR
@@ -262,9 +252,13 @@ func (d *decoder) control0(c byte) bool {
 	case 0x1B:
 		return d.escape()
 	case 0x16: // PAPF P1
-		return d.skipPositions(1)
+		return d.param(0x40, 0x7F)
 	case 0x1C: // APS P1 P2
-		return d.skipPositions(2)
+		for range 2 {
+			if !d.param(0x40, 0x7F) {
+				return false
+			}
+		}
 	case 0x00, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x18, 0x1E, 0x1F:
 		// NUL, BEL, APB, APF, APD, APU, CS, CAN, RS, US
 	default:
@@ -273,27 +267,42 @@ func (d *decoder) control0(c byte) bool {
 	return true
 }
 
-// control1 handles a C1 code (Table 7-15). MACRO (0x95) is not supported.
+// control1 handles a C1 code (Table 7-16), with the parameter values the
+// table defines. MACRO (0x95) and the time-specification form of TIME are not
+// supported.
 func (d *decoder) control1(c byte) bool {
-	switch {
-	case c <= 0x87: // BKF ... WHF
-	case c == 0x88:
+	switch c {
+	case 0x80, 0x81, 0x82, 0x83, 0x84, 0x85, 0x86, 0x87: // BKF ... WHF
+	case 0x88:
 		d.size = smallSize // SSZ
-	case c == 0x89:
+	case 0x89:
 		d.size = middleSize // MSZ
-	case c == 0x8A:
+	case 0x8A:
 		d.size = normalSize // NSZ
-	case c == 0x8B, c == 0x91, c == 0x93, c == 0x94, c == 0x97, c == 0x98:
-		return d.skip(1) // SZX, FLC, POL, WMM, HLC, RPC
-	case c == 0x90, c == 0x92: // COL, CDC: P1, or 0x20 P2
+	case 0x8B: // SZX
+		return d.paramOf(0x60, 0x41, 0x44, 0x45, 0x6B, 0x64)
+	case 0x90: // COL: a color, or 0x20 and a palette
 		p, ok := d.next()
-		return ok && (p != 0x20 || d.skip(1))
-	case c == 0x99, c == 0x9A: // SPL, STL
-	case c == 0x9B:
+		return ok && (p >= 0x48 && p <= 0x7F || p == 0x20 && d.param(0x40, 0x4F))
+	case 0x91: // FLC
+		return d.paramOf(0x40, 0x47, 0x4F)
+	case 0x92: // CDC: single conceal, or 0x20 and a replacing conceal
+		p, ok := d.next()
+		return ok && (p == 0x40 || p == 0x4F || p == 0x20 && d.param(0x40, 0x4A))
+	case 0x93: // POL
+		return d.param(0x40, 0x42)
+	case 0x94: // WMM
+		return d.paramOf(0x40, 0x44, 0x45)
+	case 0x97: // HLC
+		return d.param(0x40, 0x4F)
+	case 0x98: // RPC
+		return d.param(0x40, 0x7F)
+	case 0x99, 0x9A: // SPL, STL
+	case 0x9B:
 		return d.csi()
-	case c == 0x9D: // TIME: 0x20 P2 or 0x28 P2
+	case 0x9D: // TIME: wait (0x20 P2) or time control mode (0x28 P2)
 		p, ok := d.next()
-		return ok && (p == 0x20 || p == 0x28) && d.skip(1)
+		return ok && (p == 0x20 && d.param(0x40, 0x7F) || p == 0x28 && d.param(0x40, 0x43))
 	default:
 		return false
 	}

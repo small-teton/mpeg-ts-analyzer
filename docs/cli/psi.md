@@ -169,8 +169,9 @@ character is written as U+FFFD (`�`): an unassigned cell, a mosaic or DRCS
 (downloaded) character, a JIS X 0213 character outside JIS X 0208, and the
 additional symbols that Unicode maps only to private-use code points (92-26 to
 92-31 and 92-56 to 92-85). A name with a malformed or unsupported code (a
-truncated or unknown escape sequence, an undefined control code, a macro,
-0xA0 or 0xFF) is reported in hex, as for DVB text.
+truncated or unknown escape sequence, an undefined control code, a control
+parameter outside the values STD-B24 defines, a macro, 0xA0 or 0xFF) is
+reported in hex, as for DVB text.
 
 ```
 Service: name "試験ほうそうテレビ１", provider "ARIB Test", service_type 0x01 (digital television service)
