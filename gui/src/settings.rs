@@ -2,6 +2,7 @@ use eframe::egui;
 use serde::{Deserialize, Serialize};
 
 use crate::cli::{Cli, Source};
+use crate::file_dialog::{self, FilePick};
 use crate::views::packet_pages::Paging;
 
 /// Key of the settings in eframe's storage.
@@ -55,8 +56,20 @@ impl Settings {
     }
 
     /// Returns true when the CLI should be looked up again (its path changed).
-    pub fn show_window(&mut self, ctx: &egui::Context, open: &mut bool, cli: &CliStatus) -> bool {
+    /// `browse` is the dialog of Browse… while it is open; the path chosen in
+    /// it is taken here, in a later frame.
+    pub fn show_window(
+        &mut self,
+        ctx: &egui::Context,
+        open: &mut bool,
+        cli: &CliStatus,
+        browse: &mut Option<FilePick>,
+    ) -> bool {
         let mut recheck = false;
+        if let Some(path) = file_dialog::take_result(browse) {
+            self.cli_path = path.display().to_string();
+            recheck = true;
+        }
         egui::Window::new("Settings")
             .open(open)
             .collapsible(false)
@@ -136,11 +149,8 @@ impl Settings {
                                     .desired_width(220.0),
                             );
                             recheck |= edit.lost_focus();
-                            if ui.button("Browse…").clicked()
-                                && let Some(path) = rfd::FileDialog::new().pick_file()
-                            {
-                                self.cli_path = path.display().to_string();
-                                recheck = true;
+                            if ui.button("Browse…").clicked() && browse.is_none() {
+                                *browse = Some(FilePick::any_file(ui.ctx()));
                             }
                         });
                         ui.end_row();

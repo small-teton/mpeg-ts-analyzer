@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use eframe::egui;
 
 use crate::cli::{self, AnalysisJob, JobUpdate};
+use crate::file_dialog::{self, FilePick};
 use crate::icons;
 use crate::range_bar::{self, AnalysisRange, Load};
 use crate::settings::Settings;
@@ -35,6 +36,10 @@ pub struct App {
     /// Where the CLI was looked up, and through which setting.
     cli_location: (cli::Source, PathBuf),
     input: Option<PathBuf>,
+    /// The Open dialog, while it is open.
+    open_dialog: Option<FilePick>,
+    /// The Settings dialog for the CLI path, while it is open.
+    cli_dialog: Option<FilePick>,
     file_size: u64,
     /// Why the opened file cannot be analyzed, if it cannot.
     file_problem: Option<String>,
@@ -159,6 +164,8 @@ impl App {
             settings,
             settings_open: false,
             about_open: false,
+            open_dialog: None,
+            cli_dialog: None,
             updates: Updates::new(InstallKind::detect()),
             star_reminder: StarReminder::default(),
             star_open_error: None,
@@ -230,12 +237,16 @@ impl App {
         }
     }
 
-    fn pick_file(&mut self) {
-        if let Some(path) = rfd::FileDialog::new()
-            .add_filter("MPEG-TS", &["ts", "m2ts", "mts", "m2t", "trp"])
-            .add_filter("All files", &["*"])
-            .pick_file()
-        {
+    /// Opens the Open dialog, unless it is open already. The file is opened
+    /// by a later frame, when the dialog closes ([`App::poll_open_dialog`]).
+    fn pick_file(&mut self, ctx: &egui::Context) {
+        if self.open_dialog.is_none() {
+            self.open_dialog = Some(FilePick::transport_stream(ctx));
+        }
+    }
+
+    fn poll_open_dialog(&mut self) {
+        if let Some(path) = file_dialog::take_result(&mut self.open_dialog) {
             self.open(path);
         }
     }
@@ -412,7 +423,7 @@ impl App {
                 .button((icons::text(icons::FOLDER_OPEN), "Open…"))
                 .clicked()
             {
-                self.pick_file();
+                self.pick_file(ui.ctx());
             }
             match &self.input {
                 Some(path) => {
@@ -575,6 +586,7 @@ impl App {
             self.open(path);
         }
 
+        self.poll_open_dialog();
         self.cli.poll();
         self.updates
             .poll(ui.ctx(), self.settings.skipped_update_version.as_deref());
@@ -713,7 +725,7 @@ impl App {
         };
         if self
             .settings
-            .show_window(&ctx, &mut self.settings_open, &status)
+            .show_window(&ctx, &mut self.settings_open, &status, &mut self.cli_dialog)
         {
             self.begin_cli_check(Some(ctx.clone()));
         }

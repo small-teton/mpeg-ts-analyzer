@@ -3,6 +3,7 @@
 
 mod app;
 mod cli;
+mod file_dialog;
 mod icons;
 mod plot_data;
 mod presentation;
