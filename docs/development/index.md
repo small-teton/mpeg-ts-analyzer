@@ -382,10 +382,10 @@ first days is not adopted. Security fixes skip that delay, the weekly schedule
 and major-update approval, and are never automerged: review them like any other
 pull request once CI passes.
 
-After a Go module update Renovate also runs `go mod tidy` (`gomodTidy`), so
-`go.sum` stays complete for both `go.mod` and the CI tools module in
-`.github/tools/`; `go get` alone can leave a tool's packages without their
-`go.sum` entries.
+Renovate uses `gomodTidy` to run `go mod tidy` in the updated Go module,
+whether that is the root module or the CI tools module in `.github/tools/`.
+This fills in module checksums that `go get` alone can miss. Renovate skips
+this step for major updates unless `gomodUpdateImportPaths` is enabled.
 
 A scheduled `govulncheck` or `cargo-audit` failure opens an issue labeled
 `security` (one per tool; later failures comment on it), because nothing else
