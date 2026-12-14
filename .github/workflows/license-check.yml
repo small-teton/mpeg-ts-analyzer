@@ -50,7 +50,7 @@ env:
   # renovate: datasource=go depName=github.com/google/go-licenses/v2
   GO_LICENSES_VERSION: v2.0.1
   # renovate: datasource=crate depName=cargo-deny
-  CARGO_DENY_VERSION: 0.20.2
+  CARGO_DENY_VERSION: 0.22.0
 
 jobs:
 
