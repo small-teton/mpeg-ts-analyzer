@@ -10,6 +10,9 @@
     "security:minimumReleaseAgeCrate",
     "customManagers:githubActionsVersions"
   ],
+  "postUpdateOptions": [
+    "gomodTidy"
+  ],
   "major": {
     "dependencyDashboardApproval": true
   },
