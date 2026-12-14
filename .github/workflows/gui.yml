@@ -212,7 +212,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       # renovate: datasource=crate depName=cargo-audit
-      CARGO_AUDIT_VERSION: 0.22.2
+      CARGO_AUDIT_VERSION: 0.23.0
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
