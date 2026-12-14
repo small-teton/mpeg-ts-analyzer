@@ -1,5 +1,5 @@
 [tools]
-go = "1.27.4"
+go = "1.27.5"
 
 [settings]
 idiomatic_version_file_enable_tools = ["rust"]
